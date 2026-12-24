@@ -95,6 +95,7 @@ jobs:
         run: |
           # Change back "build" to "test" after fixing https://github.com/organicmaps/organicmaps/issues/9867 and revert 6dede38cccfbdbed6c35abf3fea1b76553018f05
           xcodebuild build \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             -workspace xcode/omim.xcworkspace \
             -scheme OMaps \
             -configuration Debug \
@@ -109,6 +110,7 @@ jobs:
         shell: bash
         run: |
           xcodebuild build \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             -workspace xcode/omim.xcworkspace \
             -scheme OMaps \
             -configuration Release \
