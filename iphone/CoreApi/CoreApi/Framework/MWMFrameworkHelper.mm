@@ -350,8 +350,7 @@ static Framework::ProductsPopupCloseReason ConvertProductPopupCloseReasonToCore(
 
 + (nullable ProductsConfiguration *)getProductsConfiguration
 {
-  if (auto const config = GetFramework().GetProductsConfiguration(); config)
-    return [[ProductsConfiguration alloc] init:*config];
+  // The map server's products collect for Organic Maps, not for this app.
   return nil;
 }
 

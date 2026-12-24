@@ -237,8 +237,8 @@ NSString * const kUDDidShowICloudSynchronizationEnablingAlert = @"kUDDidShowIClo
 
 + (NSString *)donateUrl
 {
-  auto const url = GetFramework().GetDonateUrl();
-  return url.empty() ? nil : @(url.c_str());
+  // The map server's donation link collects for Organic Maps, not for this app.
+  return nil;
 }
 
 + (BOOL)isNY
@@ -313,7 +313,7 @@ NSString * const kUDDidShowICloudSynchronizationEnablingAlert = @"kUDDidShowIClo
 
 + (BOOL)canShowCrowdfundingPromo
 {
-  return GetFramework().CanShowCrowdfundingPromo();
+  return NO;
 }
 
 + (void)didShowDonationPage

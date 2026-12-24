@@ -176,8 +176,6 @@ final class RootSettingsPresenter {
       SettingsItemViewModel(setting: .mobileInternet,
                             detail: MobileInternetSetting(permission: state.mobileInternetPermission).title,
                             kind: .link),
-      SettingsItemViewModel(setting: .iCloud,
-                            kind: iCloudItemKind(state)),
     ]
   }
 
@@ -186,12 +184,6 @@ final class RootSettingsPresenter {
       SettingsItemViewModel(setting: .searchHistory,
                             kind: .switcher(isOn: state.searchHistoryEnabled, isEnabled: true)),
     ]
-  }
-
-  private func iCloudItemKind(_ state: RootSettingsState) -> SettingsItemKind {
-    .iCloudSwitcher(isOn: state.iCloudSynchronizationEnabled,
-                    isAvailable: state.iCloudSynchronizationState?.isAvailable ?? true,
-                    errorDescription: state.iCloudSynchronizationState?.error?.localizedDescription)
   }
 
   private func logFileDetail(_ size: UInt64) -> String? {

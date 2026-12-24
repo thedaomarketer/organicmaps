@@ -1,55 +1,42 @@
 name: iOS Beta
+# Builds Eternal Maps and uploads it to TestFlight. See docs/ETERNAL_IOS.md for the required secrets.
 on:
   workflow_dispatch: # Manual trigger
-  push:
-    branches:
-      - master
-    # Keep common paths in sync with ios-check.yaml, android-check.yaml and android-beta.yaml.
-    # Keep iOS paths in sync with ios-check.yaml, except workflow/version.sh.
-    paths:
-      # Common inputs
-      - .gitattributes
-      - .gitmodules
-      - '*.h'
-      - '*.hpp'
-      - 3party/**
-      - data/**
-      - libs/**
-      # iOS inputs
-      - .github/actions/setup-xcode/**
-      - .github/workflows/ios-beta.yaml
-      - iphone/**
-      - tools/unix/version.sh  # Used by Fastlane to generate the version
-      - xcode/**
-      # Common exclusions
-      - '!**/*.md'
-      - '!**/*_tests/**'
-      - '!data/borders/**'
-      - '!data/organic_maps_emoji/**'
-      - '!data/strings/**'
-      - '!data/test_data/**'
-      # iOS exclusions
-      - '!**/CMakeLists.txt'
-      - '!iphone/metadata/**'
-      - '!libs/platform/*_android*'
-      - '!libs/platform/*_linux*'
-      - '!libs/platform/*_mac*'
-      - '!libs/platform/*qt*'
-      - '!libs/platform/*_win*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-beta
+  cancel-in-progress: true
 
 jobs:
   ios-beta:
     name: Apple TestFlight
     runs-on: xcode-27
+    timeout-minutes: 180
     env:
-      LANG: en_US.UTF-8  # Fastlane complains that the terminal is using ASCII.
-      LANGUAGE: en_US.UTF-8
+      LANG: en_US.UTF-8
       LC_ALL: en_US.UTF-8
-    environment: beta
     defaults:
       run:
         shell: bash
     steps:
+      - name: Check secrets
+        run: |
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing repository secret $name, see docs/ETERNAL_IOS.md"
+              missing=1
+            fi
+          done
+          exit "${missing:-0}"
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+
       - name: Checkout sources
         uses: actions/checkout@v6
         with:
@@ -60,31 +47,47 @@ jobs:
       - name: Parallel submodules checkout
         run: git submodule update --depth 1 --init --recursive --jobs=$(($(sysctl -n hw.logicalcpu) * 20))
 
-      - name: Restore beta keys
-        shell: bash
-        run: |
-          mkdir -p xcode/keys
-          echo "$PRIVATE_H" | base64 -d > private.h
-          echo "$APPSTORE_JSON" | base64 -d > xcode/keys/appstore.json
-          echo "$CERTIFICATES_DEV_P12" | base64 -d > xcode/keys/CertificatesDev.p12
-          echo "$CERTIFICATES_DISTR_P12" | base64 -d > xcode/keys/CertificatesDistr.p12
-        env:
-          PRIVATE_H: ${{ secrets.PRIVATE_H }}
-          APPSTORE_JSON: ${{ secrets.APPSTORE_JSON }}
-          CERTIFICATES_DEV_P12: ${{ secrets.CERTIFICATES_DEV_P12 }}
-          CERTIFICATES_DISTR_P12: ${{ secrets.CERTIFICATES_DISTR_P12 }}
+      - name: Apply app name to localizations
+        run: iphone/branding/apply_strings.sh
 
-      - name: Compile and upload to TestFlight
+      # Unsigned: automatic signing of an archive would need a registered device and create
+      # a new development certificate on each run. The export below signs for distribution.
+      - name: Archive
         run: |
-          echo "IOS_VERSION=$(../tools/unix/version.sh ios_version)-$(../tools/unix/version.sh ios_build)" >> "$GITHUB_ENV"
-          ./fastlane.sh upload_testflight
-        env:
-          APPSTORE_CERTIFICATE_PASSWORD: '${{ secrets.APPSTORE_CERTIFICATE_PASSWORD }}'
-        working-directory: xcode
+          xcodebuild archive \
+            -workspace xcode/omim.xcworkspace \
+            -scheme OMaps \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Eternal.xcarchive" \
+            -quiet \
+            MARKETING_VERSION="$(tools/unix/version.sh ios_version)" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
 
-      - name: Upload ipa and DSYMs artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: ipa and DSYM archive ${{ env.IOS_VERSION }}
-          path: xcode/build/*
-          if-no-files-found: error
+      - name: Sign and upload to TestFlight
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$ASC_KEY_P8" > "$key")
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Eternal.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
