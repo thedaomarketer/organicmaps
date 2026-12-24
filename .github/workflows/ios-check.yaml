@@ -77,6 +77,7 @@ jobs:
         run: git submodule update --depth 1 --init --recursive --jobs=$(($(sysctl -n hw.logicalcpu) * 20))
 
       - name: Configure XCode cache
+        if: runner.arch == 'ARM64' # Its native module is not built for Intel.
         uses: irgaly/xcode-cache@v1
         with:
           key: xcode-cache-deriveddata-${{ github.workflow }}-${{ matrix.buildType }}-${{ github.sha }}
