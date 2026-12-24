@@ -1,6 +1,12 @@
 name: iOS Check
 on:
   workflow_dispatch: # Manual trigger
+    inputs:
+      runner:
+        description: Machine type. Switch if a job is never picked up.
+        type: choice
+        options: [macos-26, macos-26-intel, xcode-27]
+        default: macos-26
   push:
     branches:
       - master
@@ -41,7 +47,7 @@ on:
 jobs:
   ios-check:
     name: Build iOS
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     env:
       LANG: en_US.UTF-8  # Fastlane complains that the terminal is using ASCII.
       LANGUAGE: en_US.UTF-8
@@ -54,7 +60,7 @@ jobs:
     # Cancels previous jobs if the same branch or PR was updated again.
     # Only cancel PR runs: master runs must finish to populate the shared cache.
     concurrency:
-      group: ${{ github.workflow }}-${{ matrix.buildType }}-${{ github.event.pull_request.number || github.ref }}
+      group: ${{ github.workflow }}-${{ matrix.buildType }}-${{ inputs.runner }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
@@ -71,6 +77,7 @@ jobs:
         run: git submodule update --depth 1 --init --recursive --jobs=$(($(sysctl -n hw.logicalcpu) * 20))
 
       - name: Configure XCode cache
+        if: runner.arch == 'ARM64' # Its native module is not built for Intel.
         uses: irgaly/xcode-cache@v1
         with:
           key: xcode-cache-deriveddata-${{ github.workflow }}-${{ matrix.buildType }}-${{ github.sha }}
@@ -88,6 +95,7 @@ jobs:
         run: |
           # Change back "build" to "test" after fixing https://github.com/organicmaps/organicmaps/issues/9867 and revert 6dede38cccfbdbed6c35abf3fea1b76553018f05
           xcodebuild build \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             -workspace xcode/omim.xcworkspace \
             -scheme OMaps \
             -configuration Debug \
@@ -102,6 +110,7 @@ jobs:
         shell: bash
         run: |
           xcodebuild build \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             -workspace xcode/omim.xcworkspace \
             -scheme OMaps \
             -configuration Release \

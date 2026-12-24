@@ -129,10 +129,12 @@ final class BottomMenuViewController: MWMViewController {
     set {}
   }
 
-  @available(iOS 27.1, *)
-  override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
-    .disabled
-  }
+  #if compiler(>=6.4) // The iOS 27 SDK.
+    @available(iOS 27.1, *)
+    override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
+      .disabled
+    }
+  #endif
 
   override var modalPresentationStyle: UIModalPresentationStyle {
     get { .custom }

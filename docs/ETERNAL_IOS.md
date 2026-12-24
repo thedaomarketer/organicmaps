@@ -27,6 +27,8 @@ TestFlight, so no Mac is needed.
 ## Get a build on the phone
 
 1. Actions > iOS Beta > Run workflow, and select the branch to build.
+   If a job is never picked up, GitHub is short of Apple silicon machines: run it again with the
+   `macos-26-intel` machine type.
 2. When Apple finishes processing the build, add yourself as an internal tester in App Store Connect
    under TestFlight.
 3. Install the TestFlight app on the iPhone, accept the invitation and install Eternal Maps.
