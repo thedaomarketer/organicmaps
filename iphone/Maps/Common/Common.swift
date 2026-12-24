@@ -9,7 +9,8 @@ final class AppConstants: NSObject {
   static let maxProgress: Float = 0.95
   static let openStreetMapURL = "https://www.openstreetmap.org/"
   static let omapsURL = "https://omaps.app"
-  static let contactEmail = "ios@organicmaps.app"
+  /// Bug report recipient. While empty, the user picks the recipient in the mail composer.
+  static let contactEmail = ""
 }
 
 var isiPad: Bool {

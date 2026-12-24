@@ -18,7 +18,7 @@ enum SocialMedia: CaseIterable {
     case .telegram:
       return L("telegram_url")
     case .github:
-      return "https://github.com/organicmaps/organicmaps/"
+      return "https://github.com/thedaomarketer/organicmaps/"
     case .linkedin:
       return "https://www.linkedin.com/company/organic-maps/"
     case .organicMapsEmail:
