@@ -1,6 +1,12 @@
 name: iOS Check
 on:
   workflow_dispatch: # Manual trigger
+    inputs:
+      runner:
+        description: Machine type. Switch if a job is never picked up.
+        type: choice
+        options: [macos-26, macos-26-intel, xcode-27]
+        default: macos-26
   push:
     branches:
       - master
@@ -41,7 +47,7 @@ on:
 jobs:
   ios-check:
     name: Build iOS
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     env:
       LANG: en_US.UTF-8  # Fastlane complains that the terminal is using ASCII.
       LANGUAGE: en_US.UTF-8
@@ -54,7 +60,7 @@ jobs:
     # Cancels previous jobs if the same branch or PR was updated again.
     # Only cancel PR runs: master runs must finish to populate the shared cache.
     concurrency:
-      group: ${{ github.workflow }}-${{ matrix.buildType }}-${{ github.event.pull_request.number || github.ref }}
+      group: ${{ github.workflow }}-${{ matrix.buildType }}-${{ inputs.runner }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
